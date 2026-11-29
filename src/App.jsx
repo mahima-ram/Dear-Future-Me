@@ -53,6 +53,17 @@ function loadLetters() {
     }]
 }
 
+function formatDatabaseLetter(row) {
+    return {
+        id: row.id,
+        text: row.text ?? '',
+        deliveryDate: row.delivery_date ?? '',
+        createdAt: row.created_at,
+        updatedAt: row.updated_at,
+        status: row.status,
+    }
+}
+
 function App() {
     const[menuOpen, setMenuOpen] = useState(false)
 
@@ -81,6 +92,7 @@ function App() {
     )
 
     const [isEnvelopeOpening, setIsEnvelopeOpening] = useState(false)
+    const [isLoadingLetter, setIsLoadingLetter] = useState(false)
 
     const today = new Date()
 
@@ -93,6 +105,8 @@ function App() {
         String(today.getMonth() + 1).padStart(2, '0'),
         String(today.getDate()).padStart(2, '0'),
     ].join('-')
+
+    const userId = session?.user?.id
 
     useEffect(() => {
         // Check whether a user is already signed in
@@ -117,18 +131,118 @@ function App() {
         return () => subscription.unsubscribe()
     }, [])
 
-    async function testSupabaseConnection() {
-        const { data, error } = await supabase
-            .from('letters')
-            .select('*')
+    useEffect(() => {
+        async function loadUserLetters() {
+            if (!userId) {
+                setLetters([])
+                setLetterText('')
+                setDeliveryDate('')
+                return
+            }
 
-        if (error) {
-            console.error('Supabase connection error:', error.message)
-            return
+            // Fetch this user's letters from Supabase.
+            const { data, error } = await supabase
+                .from('letters')
+                .select('id, user_id, delivery_date, status, created_at, updated_at')
+                .eq('user_id', userId)
+                .order('created_at', { ascending: false })
+
+            if (error) {
+                console.error('Error loading letters:', error.message)
+                return
+            }
+
+            // Keep track of letters already stored in the database.
+            const databaseLetters = data ?? []
+            const databaseLetterIds = new Set(
+                databaseLetters.map((letter) => letter.id)
+            )
+
+            // Find local letters that haven't been uploaded yet.
+            const localLetters = loadLetters()
+
+            const lettersToMigrate = localLetters
+                .filter((letter) => !databaseLetterIds.has(letter.id))
+                .map((letter) => ({
+                    id: letter.id,
+                    user_id: userId,
+                    text: letter.text,
+                    delivery_date: letter.deliveryDate || null,
+                    status: letter.status,
+                    created_at: letter.createdAt,
+                    updated_at: letter.updatedAt,
+                }))
+
+            // Upload any missing local letters.
+            if (lettersToMigrate.length > 0) {
+                const { error: migrationError } = await supabase
+                    .from('letters')
+                    .insert(lettersToMigrate)
+
+                if (migrationError) {
+                    console.error(
+                        'Error migrating local letters:',
+                        migrationError.message
+                    )
+                    return
+                }
+            }
+
+            // Fetch the complete list again after migration.
+            const { data: updatedData, error: updatedError } = await supabase
+                .from('letters')
+                .select('id, user_id, delivery_date, status, created_at, updated_at')
+                .eq('user_id', userId)
+                .order('created_at', { ascending: false })
+
+            if (updatedError) {
+                console.error('Error refreshing letters:', updatedError.message)
+                return
+            }
+
+            // Retrieve only contents the user is allowed to read.
+            const { data: readableLetters, error: readableError } =
+                await supabase.rpc('get_readable_letters')
+
+            if (readableError) {
+                console.error(
+                    'Error loading readable letters:',
+                    readableError.message
+                )
+                return
+            }
+
+            // Match readable contents to their dashboard metadata.
+            const readableTextById = new Map(
+                (readableLetters ?? []).map((letter) => [
+                    letter.id,
+                    letter.letter_text,
+                ])
+            )
+
+            const formattedLetters = (updatedData ?? []).map((row) => ({
+                ...formatDatabaseLetter(row),
+                text: readableTextById.get(row.id) ?? '',
+            }))
+
+            setLetters(formattedLetters)
+
+            if (formattedLetters.length > 0) {
+                const firstLetter = formattedLetters[0]
+
+                setActiveLetterId(firstLetter.id)
+                setLetterText(firstLetter.text)
+                setDeliveryDate(firstLetter.deliveryDate)
+            } else {
+                setActiveLetterId(crypto.randomUUID())
+                setLetterText('')
+                setDeliveryDate('')
+            }
         }
 
-        console.log('Supabase connected successfully!', data)
-    }
+        loadUserLetters()
+    }, [userId])
+
 
     async function handleSignOut() {
         const { error } = await supabase.auth.signOut()
@@ -138,7 +252,7 @@ function App() {
         }
     }
 
-    function handleSaveDraft() {
+    async function handleSaveDraft() {
         const now = new Date().toISOString()
 
         const existingLetter = letters.find(
@@ -147,33 +261,56 @@ function App() {
 
         const updatedLetter = {
             id: activeLetterId,
+            user_id: userId,
             text: letterText,
-            deliveryDate: deliveryDate,
-            createdAt: existingLetter?.createdAt ?? now,
-            updatedAt: now,
+            delivery_date: deliveryDate || null,
+            created_at: existingLetter?.createdAt ?? now,
+            updated_at: now,
             status: 'draft',
+        }
+
+        const { error } = existingLetter
+            ? await supabase
+                .from('letters')
+                .update({
+                    text: updatedLetter.text,
+                    delivery_date: updatedLetter.delivery_date,
+                    updated_at: updatedLetter.updated_at,
+                    status: updatedLetter.status,
+                })
+                .eq('id', activeLetterId)
+                .eq('user_id', userId)
+            : await supabase
+                .from('letters')
+                .insert(updatedLetter)
+
+        if (error) {
+            console.error('Error saving draft:', error.message)
+            alert('Your draft could not be saved. Please try again.')
+            return
+        }
+
+        const formattedLetter = {
+            id: updatedLetter.id,
+            text: updatedLetter.text,
+            deliveryDate: updatedLetter.delivery_date ?? '',
+            createdAt: updatedLetter.created_at,
+            updatedAt: updatedLetter.updated_at,
+            status: updatedLetter.status,
         }
 
         const nextLetters = existingLetter
             ? letters.map((letter) =>
-                letter.id === activeLetterId
-                    ? updatedLetter
-                    : letter
-            )
-            : [...letters, updatedLetter]
+                letter.id === activeLetterId ? formattedLetter : letter
+                )
+            : [...letters, formattedLetter]
 
         setLetters(nextLetters)
-
-        localStorage.setItem(
-            'dearFutureMeLetters',
-            JSON.stringify(nextLetters)
-        )
-
         setDraftSaved(true)
     }
 
 
-    function handleScheduleLetter() {
+    async function handleScheduleLetter() {
         if (!letterText.trim()) {
             alert('Please write your letter before scheduling it.')
             return
@@ -197,28 +334,51 @@ function App() {
 
         const scheduledLetter = {
             id: activeLetterId,
+            user_id: userId,
             text: letterText,
-            deliveryDate: deliveryDate,
-            createdAt: existingLetter?.createdAt ?? now,
-            updatedAt: now,
+            delivery_date: deliveryDate,
+            created_at: existingLetter?.createdAt ?? now,
+            updated_at: now,
             status: 'scheduled',
+        }
+
+        const { error } = existingLetter
+            ? await supabase
+                .from('letters')
+                .update({
+                    text: scheduledLetter.text,
+                    delivery_date: scheduledLetter.delivery_date,
+                    updated_at: scheduledLetter.updated_at,
+                    status: scheduledLetter.status,
+                })
+                .eq('id', activeLetterId)
+                .eq('user_id', userId)
+            : await supabase
+                .from('letters')
+                .insert(scheduledLetter)
+
+        if (error) {
+            console.error('Error scheduling letter:', error.message)
+            alert('Your letter could not be scheduled. Please try again.')
+            return
+        }
+
+        const formattedLetter = {
+            id: scheduledLetter.id,
+            text: scheduledLetter.text,
+            deliveryDate: scheduledLetter.delivery_date,
+            createdAt: scheduledLetter.created_at,
+            updatedAt: scheduledLetter.updated_at,
+            status: scheduledLetter.status,
         }
 
         const nextLetters = existingLetter
             ? letters.map((letter) =>
-                letter.id === activeLetterId
-                    ? scheduledLetter
-                    : letter
+                letter.id === activeLetterId ? formattedLetter : letter
             )
-            : [...letters, scheduledLetter]
+            : [...letters, formattedLetter]
 
         setLetters(nextLetters)
-
-        localStorage.setItem(
-            'dearFutureMeLetters',
-            JSON.stringify(nextLetters)
-        )
-
         setDraftSaved(true)
         setCurrentPage('letters')
     }
@@ -247,18 +407,56 @@ function App() {
         setCurrentPage('write')
     }
 
-    function handleTryOpenLetter() {
+    async function handleTryOpenLetter() {
         if (
             activeLetter?.deliveryDate &&
             activeLetter.deliveryDate > todayString
         ) {
             setCurrentPage('warning')
         } else {
-            revealLetter()
+            await revealLetter()
         }
     }
 
-    function revealLetter() {
+    async function revealLetter() {
+        if (!activeLetter || isLoadingLetter || isEnvelopeOpening) {
+            return
+        }
+
+        setIsLoadingLetter(true)
+
+        // Retrieve the letter through our protected Supabase function.
+        const { data, error } = await supabase.rpc('open_letter', {
+            p_letter_id: activeLetter.id,
+        })
+
+        if (error) {
+            console.error('Error opening letter:', error.message)
+            alert('We could not open your letter. Please try again.')
+            setIsLoadingLetter(false)
+            return
+        }
+
+        // A missing result means the letter could not be accessed.
+        if (!data || data.length === 0) {
+            alert('This letter could not be found or accessed.')
+            setIsLoadingLetter(false)
+            return
+        }
+
+        // Update the selected letter with its retrieved contents.
+        const retrievedText = data[0].letter_text
+
+        setLetters((previousLetters) =>
+            previousLetters.map((letter) =>
+                letter.id === activeLetter.id
+                    ? { ...letter, text: retrievedText }
+                    : letter
+            )
+        )
+
+        setIsLoadingLetter(false)
+        setCurrentPage('preview')
         setIsEnvelopeOpening(true)
 
         setTimeout(() => {
@@ -294,11 +492,6 @@ function App() {
 
               <nav className="sidebar-nav">
                   <ul>
-                      <li>
-                          <button onClick={testSupabaseConnection}>
-                              Test Supabase Connection
-                          </button>
-                      </li>
                       <li>
                           <button
                               type="button"
@@ -527,9 +720,9 @@ function App() {
                           type="button"
                           className="schedule-button"
                           onClick={handleTryOpenLetter}
-                          disabled={isEnvelopeOpening}
+                          disabled={isLoadingLetter || isEnvelopeOpening}
                       >
-                          Open Letter
+                          {isLoadingLetter ? 'Retrieving letter...' : 'Open Letter'}
                       </button>
 
                       <button
@@ -564,7 +757,8 @@ function App() {
                       <button
                           type="button"
                           className="schedule-button"
-                          onClick={() => setCurrentPage('read')}
+                          onClick={revealLetter}
+                          disabled={isLoadingLetter || isEnvelopeOpening}
                       >
                           Open it anyway
                       </button>
@@ -595,14 +789,6 @@ function App() {
                               With love, your past self.
                           </p>
                       </div>
-
-                      <button
-                          type="button"
-                          className="save-button"
-                          onClick={() => handleEditLetter(activeLetter)}
-                      >
-                          Edit Letter
-                      </button>
 
                       <button
                           type="button"
