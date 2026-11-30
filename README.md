@@ -44,71 +44,92 @@ The following diagram illustrates the application's architecture and how its com
 
 ### Prerequisites
 
-Before running the project, install:
+- Node.js and npm
+- Git
+- A modern web browser
 
-- [Node.js](https://nodejs.org/) (a version compatible with the project's Vite requirements)
-- npm (included with Node.js)
-- [Git](https://git-scm.com/)
-- A Supabase project with the required database configuration
-
-### 1. Clone the Repository
+### 1. Clone the repository
 
 ```bash
-git clone https://github.com/mahima-ram/DearFutureMe.git
-cd DearFutureMe
+git clone https://github.com/mahima-ram/Dear-Future-Me.git
+cd Dear-Future-Me
 ```
 
-### 2. Install Dependencies
+### 2. Install dependencies
 
 ```bash
 npm install
 ```
 
-### 3. Configure Environment Variables
+### 3. Configure environment variables
 
-Create a `.env` file in the root directory and add your Supabase project credentials:
+Copy the example environment file:
+
+**macOS/Linux:**
+```bash
+cp .env.example .env
+```
+
+**Windows PowerShell:**
+```powershell
+Copy-Item .env.example .env
+```
+
+The `.env` file should contain:
 
 ```env
 VITE_SUPABASE_URL=your_supabase_project_url
 VITE_SUPABASE_ANON_KEY=your_supabase_anon_key
 ```
 
-Replace the example values with the corresponding credentials from your Supabase project.
+Use the Supabase project URL and publishable/anon key provided in `.env.example`. These are the public client credentials used by the frontend. Never add service-role keys, secret API keys, or Resend API keys to the frontend environment file.
 
-**Important:** Never commit your `.env` file or expose secret API keys in frontend code. The Resend API key and Supabase server-side secret key are configured separately as Supabase Edge Function secrets.
+The application connects to the configured Supabase backend, which provides authentication, database storage, database security policies, protected functions, and scheduled email processing.
 
-### 4. Configure Supabase
-
-The application uses Supabase for user authentication, letter storage, and protected access to letter contents.
-
-To run the complete application, the Supabase project must have the required database table, security policies, database functions, and Edge Functions configured.
-
-The scheduled email-delivery workflow also requires:
-
-- A Resend API key configured as an Edge Function secret.
-- The `send-due-letters` Edge Function deployed to Supabase.
-- Supabase Cron and the required database extensions configured to run the delivery function periodically.
-- The required Supabase Vault secrets configured for scheduled function requests.
-
-### 5. Start the Development Server
+### 4. Run the application
 
 ```bash
 npm run dev
 ```
 
-Open the local URL displayed in the terminal, usually:
+Open the local URL shown in your terminal, usually:
 
 ```text
 http://localhost:5173
 ```
 
-### 6. Build for Production
+### 5. Build the application
 
-To verify that the application can be built for production, run:
+To verify that the production build succeeds:
 
 ```bash
 npm run build
 ```
+
+## Testing the Application as a TA
+
+First-time users must create their own account.
+
+1. Open the application in your browser.
+2. Select **Sign Up** and register using an email address you can access.
+3. Check your inbox for the Supabase confirmation email.
+4. Open the confirmation link to verify your account.
+5. Return to the application and sign in.
+6. Write a letter and save it as a draft.
+7. Visit **My Letters** to view and manage saved drafts.
+8. Schedule a letter for future delivery.
+9. Visit the dashboard to view the timeline.
+10. Use the timeline filters to view all letters, awaiting delivery, coming up, or delivered.
+
+Each account has access to its own letters. Users do not need to share an account or use the developer's personal login credentials.
+
+### Email Delivery Note
+
+Scheduled emails are processed automatically by a backend task that runs hourly. Email notifications are sent to the email address associated with the user's account.
+
+The current Resend configuration uses its test sender (`onboarding@resend.dev`), which restricts recipient addresses until a custom sending domain is verified. As a result, account registration and letter management can be tested independently, but scheduled email delivery to other users' addresses may be restricted.
+
+When testing email notifications, check your inbox as well as your spam or junk folder.
 
 ## Example Usage
 
@@ -135,19 +156,17 @@ Users can also save letters as drafts, edit existing drafts, and delete drafts t
 ### Completed Features
 
 - [x] Set up the React application using Vite.
-- [x] Configure Git and GitHub version control.
 - [x] Implement user authentication with Supabase.
 - [x] Build the letter-writing interface.
 - [x] Allow users to save, edit, and delete drafts.
 - [x] Implement scheduled letter delivery dates.
 - [x] Store letters securely using Supabase and database security policies.
-- [x] Implement protected access to scheduled letter contents.
 - [x] Build the My Letters dashboard.
 - [x] Create a dashboard timeline for upcoming and delivered letters.
 - [x] Implement automated email notifications using Supabase Edge Functions and Resend.
 - [x] Configure scheduled delivery using Supabase Cron.
 - [x] Implement the letter-opening experience and early-opening warning.
-- [x] Test the production build.
+- [x] Add timeline filters for awaiting delivery, upcoming, and delivered letters
 
 ### Future Improvements
 
