@@ -180,4 +180,4 @@ Users can also save letters as drafts, edit existing drafts, and delete drafts t
 
 ## Demo
 
-**Video Walkthrough:** [Watch the Dear Future Me Demo](<YOUR_PUBLIC_VIDEO_LINK>)
+**Video Walkthrough:** [Watch the Dear Future Me Demo](https://youtu.be/aMnw_sXTpGI)
