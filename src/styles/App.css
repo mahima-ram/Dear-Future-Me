@@ -344,7 +344,9 @@
 /* My Letters page */
 
 .my-letters-section {
-  max-width: 850px;
+  width: 100%;
+  max-width: none;
+  box-sizing: border-box;
 }
 
 .letters-list-header {
@@ -646,5 +648,347 @@
 }
 
 
+.upcoming-section {
+  width: 100%;
+}
+
+.timeline-group {
+  margin-top: 36px;
+}
+
+.timeline-group h2 {
+  font-family: inherit;
+  font-size: 1.3rem;
+  font-weight: 500;
+  color: #443d34;
+  margin-bottom: 6px;
+}
+
+.timeline-group > p {
+  color: #857b6e;
+  margin-bottom: 18px;
+}
+
+.timeline-group .saved-letter-card {
+  margin-bottom: 14px;
+}
+
+.timeline-group .saved-letter-info span {
+  display: block;
+  margin-top: 8px;
+  color: #857b6e;
+  font-size: 0.85rem;
+}
+
+/* My Letters collection */
+
+.letters-list-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 36px 0 18px;
+}
+
+.letters-list-header h2 {
+  margin: 0 0 6px;
+  font-family: Georgia, serif;
+  font-size: 1.45rem;
+  font-weight: 400;
+  color: #443d34;
+}
+
+.letters-list-header p {
+  margin: 0;
+  color: #8b8175;
+  font-size: 0.9rem;
+}
+
+.letters-count {
+  color: #817568;
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+.letters-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.saved-letter-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 24px 26px;
+  background: #f1e8d9;
+  border: 1px solid #e7ddcd;
+  border-radius: 14px;
+  transition: transform 180ms ease, box-shadow 180ms ease;
+}
+
+.saved-letter-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 22px rgba(68, 61, 52, 0.07);
+}
+
+.saved-letter-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.saved-letter-topline {
+  margin-bottom: 10px;
+}
+
+.letter-status {
+  display: inline-block;
+  padding: 5px 10px;
+  border-radius: 20px;
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+}
+
+.status-draft {
+  background: #e8e0d5;
+  color: #766958;
+}
+
+.status-sealed {
+  background: #e4e0d8;
+  color: #6f685d;
+}
+
+.status-pending {
+  background: #f2e6d2;
+  color: #8b6b3e;
+}
+
+.status-delivered {
+  background: #e1e9df;
+  color: #587052;
+}
+
+.saved-letter-card h3 {
+  margin: 0 0 9px;
+  color: #443d34;
+  font-family: Georgia, serif;
+  font-size: 1.2rem;
+  font-weight: 400;
+}
+
+.letter-preview-text,
+.sealed-letter-preview p {
+  margin: 0;
+  color: #81776b;
+  font-size: 0.9rem;
+  line-height: 1.6;
+}
+
+.sealed-letter-preview {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #81776b;
+}
+
+.saved-letter-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin-top: 16px;
+  color: #948879;
+  font-size: 0.78rem;
+}
+
+.empty-letters-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 54px 24px;
+  margin-top: 20px;
+  background: #f1e8d9;
+  border: 1px solid #e7ddcd;
+  border-radius: 14px;
+  color: #81776b;
+}
+
+.empty-letters-card h2 {
+  margin: 18px 0 8px;
+  color: #443d34;
+  font-family: Georgia, serif;
+  font-size: 1.5rem;
+  font-weight: 400;
+}
+
+.empty-letters-card p {
+  max-width: 380px;
+  margin: 0 0 22px;
+  line-height: 1.7;
+}
+
+@media (max-width: 600px) {
+  .saved-letter-card {
+    align-items: flex-start;
+    flex-direction: column;
+    padding: 20px;
+  }
+
+  .saved-letter-card > button {
+    align-self: flex-start;
+  }
+
+  .letters-list-header {
+    align-items: flex-start;
+  }
+}
+
+.letter-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.delete-button {
+  padding: 10px 17px;
+  border: 1px solid #d8c8bc;
+  border-radius: 8px;
+  background: transparent;
+  color: #936c60;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: background 180ms ease, border-color 180ms ease;
+}
+
+.delete-button:hover {
+  background: #f0e1dc;
+  border-color: #c9a99d;
+}
+
+@media (max-width: 600px) {
+  .letter-card-actions {
+    flex-wrap: wrap;
+  }
+}
+
+.letter-card-actions .save-button {
+  padding: 10px 17px;
+  border: 1px solid #e2d9cd;
+  border-radius: 8px;
+  background: #fffdf9;
+  color: #5d554b;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: background 180ms ease, border-color 180ms ease;
+}
+
+.letter-card-actions .save-button:hover {
+  background: #ffffff;
+  border-color: #c9bca9;
+}
+
+.letter-card-actions .delete-button {
+  background: #fffdf9;
+}
+
+.letter-card-actions .delete-button:hover {
+  background: #f0e1dc;
+}
+
+/* Upcoming Letters timeline buttons */
+.timeline-group .saved-letter-card .save-button {
+  padding: 10px 17px;
+  border: 1px solid #e2d9cd;
+  border-radius: 8px;
+  background: #fffdf9;
+  color: #5d554b;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: background 180ms ease, border-color 180ms ease;
+}
+
+.timeline-group .saved-letter-card .save-button:hover {
+  background: #ffffff;
+  border-color: #c9bca9;
+}
+
+/* New Letter button */
+.welcome-section > .save-button {
+  margin-top: 20px;
+  padding: 12px 22px;
+  background: #fffdf9;
+  color: #5d554b;
+  border: 1px solid #e2d9cd;
+  border-radius: 9px;
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 180ms ease;
+}
+
+.welcome-section > .save-button:hover {
+  background: #f1e8d9;
+  border-color: #c9bca9;
+  transform: translateY(-1px);
+}
+
+.welcome-section > .save-button:active {
+  transform: translateY(0);
+}
+
+/* Letter statistics */
+.letter-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin: 30px 0 38px;
+}
+
+.stat-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 22px 20px;
+  background: #fffdf9;
+  border: 1px solid #e7ddcd;
+  border-radius: 12px;
+}
+
+.stat-number {
+  color: #51483e;
+  font-family: Georgia, serif;
+  font-size: 2rem;
+}
+
+.stat-label {
+  color: #5d554b;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.stat-description {
+  color: #948879;
+  font-size: 0.76rem;
+  line-height: 1.5;
+}
+
+@media (max-width: 850px) {
+  .letter-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 450px) {
+  .letter-stats {
+    grid-template-columns: 1fr;
+  }
+}
 
 

@@ -61,6 +61,7 @@ function formatDatabaseLetter(row) {
         createdAt: row.created_at,
         updatedAt: row.updated_at,
         status: row.status,
+        emailSentAt: row.email_sent_at ?? null,
     }
 }
 
@@ -108,6 +109,36 @@ function App() {
 
     const userId = session?.user?.id
 
+    const upcomingLetters = letters
+        .filter((letter) =>
+            letter.status === 'scheduled' &&
+            !letter.emailSentAt &&
+            letter.deliveryDate >= todayString
+        )
+        .sort((a, b) =>
+            a.deliveryDate.localeCompare(b.deliveryDate)
+        )
+
+    const pendingLetters = letters
+        .filter((letter) =>
+            letter.status === 'scheduled' &&
+            !letter.emailSentAt &&
+            letter.deliveryDate < todayString
+        )
+        .sort((a, b) =>
+            a.deliveryDate.localeCompare(b.deliveryDate)
+        )
+
+    const draftLetters = letters.filter(
+        (letter) => letter.status === 'draft'
+    )
+
+    const deliveredLetters = letters
+        .filter((letter) => Boolean(letter.emailSentAt))
+        .sort((a, b) =>
+            b.emailSentAt.localeCompare(a.emailSentAt)
+        )
+
     useEffect(() => {
         // Check whether a user is already signed in
         supabase.auth.getSession().then(({ data: { session } }) => {
@@ -143,7 +174,7 @@ function App() {
             // Fetch this user's letters from Supabase.
             const { data, error } = await supabase
                 .from('letters')
-                .select('id, user_id, delivery_date, status, created_at, updated_at')
+                .select('id, user_id, delivery_date, status, created_at, updated_at, email_sent_at')
                 .eq('user_id', userId)
                 .order('created_at', { ascending: false })
 
@@ -191,7 +222,7 @@ function App() {
             // Fetch the complete list again after migration.
             const { data: updatedData, error: updatedError } = await supabase
                 .from('letters')
-                .select('id, user_id, delivery_date, status, created_at, updated_at')
+                .select('id, user_id, delivery_date, status, created_at, updated_at, email_sent_at')
                 .eq('user_id', userId)
                 .order('created_at', { ascending: false })
 
@@ -228,12 +259,18 @@ function App() {
             setLetters(formattedLetters)
 
             if (formattedLetters.length > 0) {
-                const firstLetter = formattedLetters[0]
+                const currentLetterExists = formattedLetters.some(
+                    (letter) => letter.id === activeLetterId
+                )
 
-                setActiveLetterId(firstLetter.id)
-                setLetterText(firstLetter.text)
-                setDeliveryDate(firstLetter.deliveryDate)
-            } else {
+                if (!currentLetterExists) {
+                    const firstLetter = formattedLetters[0]
+
+                    setActiveLetterId(firstLetter.id)
+                    setLetterText(firstLetter.text)
+                    setDeliveryDate(firstLetter.deliveryDate)
+                }
+            } else if (!activeLetterId) {
                 setActiveLetterId(crypto.randomUUID())
                 setLetterText('')
                 setDeliveryDate('')
@@ -252,12 +289,64 @@ function App() {
         }
     }
 
+    async function handleDeleteDraft(letter) {
+        // Only drafts can be deleted through this action.
+        if (letter.status !== 'draft') {
+            return
+        }
+
+        const confirmed = window.confirm(
+            'Are you sure you want to permanently delete this draft?'
+        )
+
+        if (!confirmed) {
+            return
+        }
+
+        const { error } = await supabase
+            .from('letters')
+            .delete()
+            .eq('id', letter.id)
+            .eq('user_id', userId)
+            .eq('status', 'draft')
+
+        if (error) {
+            console.error('Error deleting draft:', error.message)
+            alert('Your draft could not be deleted. Please try again.')
+            return
+        }
+
+        // Remove the deleted draft from the visible collection.
+        setLetters((previousLetters) =>
+            previousLetters.filter((item) => item.id !== letter.id)
+        )
+
+        // Reset the editor if this was the currently selected letter.
+        if (activeLetterId === letter.id) {
+            setActiveLetterId(crypto.randomUUID())
+            setLetterText('')
+            setDeliveryDate('')
+            setDraftSaved(false)
+        }
+    }
+
     async function handleSaveDraft() {
         const now = new Date().toISOString()
 
         const existingLetter = letters.find(
             (letter) => letter.id === activeLetterId
         )
+
+        console.log('Active letter ID:', activeLetterId)
+        console.log('Matched letter:', existingLetter)
+        console.log('Email sent timestamp:', existingLetter?.emailSentAt)
+
+        if (existingLetter?.emailSentAt) {
+            alert('This letter has already been delivered and cannot be saved as a draft.')
+            return
+        }
+
+        console.log('Existing letter:', existingLetter)
 
         const updatedLetter = {
             id: activeLetterId,
@@ -297,6 +386,7 @@ function App() {
             createdAt: updatedLetter.created_at,
             updatedAt: updatedLetter.updated_at,
             status: updatedLetter.status,
+            emailSentAt: existingLetter?.emailSentAt ?? null,
         }
 
         const nextLetters = existingLetter
@@ -331,6 +421,11 @@ function App() {
         const existingLetter = letters.find(
             (letter) => letter.id === activeLetterId
         )
+
+        if (existingLetter?.emailSentAt) {
+            alert('This letter has already been delivered and cannot be rescheduled.')
+            return
+        }
 
         const scheduledLetter = {
             id: activeLetterId,
@@ -370,6 +465,7 @@ function App() {
             createdAt: scheduledLetter.created_at,
             updatedAt: scheduledLetter.updated_at,
             status: scheduledLetter.status,
+            emailSentAt: existingLetter?.emailSentAt ?? null,
         }
 
         const nextLetters = existingLetter
@@ -382,8 +478,6 @@ function App() {
         setDraftSaved(true)
         setCurrentPage('letters')
     }
-
-
 
     function handleNewLetter() {
         const newId = crypto.randomUUID()
@@ -524,7 +618,10 @@ function App() {
                           <button
                               type="button"
                               className="nav-item"
-                              onClick={() => setMenuOpen(false)}
+                              onClick={() => {
+                                  setCurrentPage('upcoming')
+                                  setMenuOpen(false)
+                              }}
                           >
                               <CalendarDays />
                               <span>Upcoming Letters</span>
@@ -564,6 +661,7 @@ function App() {
                       <button type="button" className="save-button" onClick={handleNewLetter}>
                           + New Letter
                       </button>
+
 
                   </header>
 
@@ -626,73 +724,257 @@ function App() {
                           <p className="welcome-eyebrow">YOUR PERSONAL COLLECTION</p>
                           <h1>My Letters</h1>
                           <p className="welcome-subtitle">
-                              All the thoughts you've saved for your future self.
+                              Little pieces of who you were, saved for who you'll become.
                           </p>
                       </header>
 
                       <div className="letters-list-header">
-                          <h2>Your saved letters</h2>
-                          <span>{letters.length} letters</span>
+                          <div>
+                              <h2>Your collection</h2>
+                              <p>Every letter has a moment waiting for it.</p>
+                          </div>
+                          <span className="letters-count">
+                            {draftLetters.length} {draftLetters.length === 1 ? 'letter' : 'letters'}
+                        </span>
                       </div>
 
-                      {letters.length === 0 ? (
-                          <p className="empty-letters">
-                              You haven't saved any letters yet. Start writing your first one!
-                          </p>
+                      {draftLetters.length === 0 ? (
+                          <div className="empty-letters-card">
+                              <BookOpen size={30} />
+                              <h2>Your story starts here.</h2>
+                              <p>
+                                  You haven't saved any letters yet. Write a little note
+                                  to your future self and it will find a home here.
+                              </p>
+                              <button
+                                  type="button"
+                                  className="schedule-button"
+                                  onClick={() => {
+                                      handleNewLetter()
+                                      setCurrentPage('write')
+                                  }}
+                              >
+                                  Write your first letter
+                              </button>
+                          </div>
                       ) : (
                           <div className="letters-list">
-                              {letters.map((letter) => {
+                              {draftLetters.map((letter) => {
                                   const isScheduled = letter.status === 'scheduled'
+                                  const isDelivered = Boolean(letter.emailSentAt)
+                                  const isSealed =
+                                      isScheduled &&
+                                      !isDelivered &&
+                                      letter.deliveryDate > todayString
+
+                                  const statusLabel = isDelivered
+                                      ? 'Delivered'
+                                      : isSealed
+                                          ? 'Sealed'
+                                          : isScheduled
+                                              ? 'Delivery pending'
+                                              : 'Draft'
+
+                                  const letterTitle = isSealed
+                                      ? 'A letter for your future self'
+                                      : letter.text.trim()
+                                          ? letter.text.trim().slice(0, 55)
+                                          : 'Untitled letter'
+
                                   return (
                                       <article className="saved-letter-card" key={letter.id}>
                                           <div className="saved-letter-info">
-                                              <h3>
-                                                  {isScheduled
-                                                      ? 'Sealed letter'
-                                                      : letter.text.trim()
-                                                          ? letter.text.slice(0, 45)
-                                                          : 'Untitled letter'}
-                                              </h3>
+                                              <div className="saved-letter-topline">
+                                    <span className={`letter-status ${isDelivered ? 'status-delivered' : isSealed ? 'status-sealed' : isScheduled ? 'status-pending' : 'status-draft'}`}>
+                                        {statusLabel}
+                                    </span>
+                                              </div>
 
-                                              {isScheduled ? (
+                                              <h3>{letterTitle}</h3>
+
+                                              {isSealed ? (
                                                   <div className="sealed-letter-preview">
-                                                      <LockKeyhole size={18} />
-                                                      <p>Letter sealed until its delivery date</p>
+                                                      <LockKeyhole size={16} />
+                                                      <p>Your words are waiting for the right day.</p>
                                                   </div>
                                               ) : (
                                                   <p className="letter-preview-text">
-                                                      {letter.text.slice(0, 100)}
+                                                      {letter.text.trim()
+                                                          ? `${letter.text.trim().slice(0, 110)}${letter.text.trim().length > 110 ? '…' : ''}`
+                                                          : 'This draft is waiting for your words.'}
                                                   </p>
                                               )}
 
-                                              <span>
-                                    {letter.deliveryDate
-                                        ? `Opens on ${letter.deliveryDate}`
-                                        : 'No delivery date selected'}
-                                </span>
+                                              <div className="saved-letter-meta">
+                                    <span>
+                                        {letter.deliveryDate
+                                            ? `Opens ${letter.deliveryDate}`
+                                            : 'No delivery date'}
+                                    </span>
+                                                  <span>
+                                        {isDelivered
+                                            ? `Emailed ${new Date(letter.emailSentAt).toLocaleDateString()}`
+                                            : `Created ${new Date(letter.createdAt).toLocaleDateString()}`}
+                                    </span>
+                                              </div>
+                                          </div>
+                                          <div className="letter-card-actions">
+                                              <button
+                                                  type="button"
+                                                  className="save-button"
+                                                  onClick={() => {
+                                                      if (isScheduled) {
+                                                          handlePreviewLetter(letter)
+                                                      } else {
+                                                          handleEditLetter(letter)
+                                                      }
+                                                  }}
+                                              >
+                                                  {isScheduled ? 'View Letter' : 'Edit Draft'}
+                                              </button>
+                                              {!isScheduled && (
+                                                  <button
+                                                      type="button"
+                                                      className="delete-button"
+                                                      onClick={() => handleDeleteDraft(letter)}
+                                                  >
+                                                      Delete
+                                                  </button>
+                                              )}
                                           </div>
 
-                                          <button
-                                              type="button"
-                                              className="save-button"
-                                              onClick={() => {
-                                                  if (isScheduled) {
-                                                      handlePreviewLetter(letter)
-                                                  } else {
-                                                      handleEditLetter(letter)
-                                                  }
-                                              }}
-                                          >
-                                              {isScheduled ? 'View Letter' : 'Edit Draft'}
-                                          </button>
                                       </article>
-                                    )
-                                })}
+                                  )
+                              })}
                           </div>
                       )}
                   </section>
               )}
 
+
+              {currentPage === 'upcoming' && (
+                  <section className="upcoming-section">
+                      <header className="welcome-section">
+                          <p className="welcome-eyebrow">A JOURNEY THROUGH TIME</p>
+                          <h1>Your Letter Timeline</h1>
+                          <p className="welcome-subtitle">
+                              Every thought you've sent forward, and every moment
+                              that's bringing it back to you.
+                          </p>
+                      </header>
+
+                      <div className="letter-stats">
+                          <div className="stat-card">
+                              <span className="stat-number">{deliveredLetters.length}</span>
+                              <span className="stat-label">Letters sent</span>
+                              <span className="stat-description">Words from your past self</span>
+                          </div>
+
+                          <div className="stat-card">
+                              <span className="stat-number">{upcomingLetters.length}</span>
+                              <span className="stat-label">Coming up</span>
+                              <span className="stat-description">Waiting for their moment</span>
+                          </div>
+
+                          <div className="stat-card">
+                              <span className="stat-number">{letters.length}</span>
+                              <span className="stat-label">Total letters written</span>
+                              <span className="stat-description">Every thought you've captured</span>
+                          </div>
+
+                          <div className="stat-card">
+                              <span className="stat-number">{draftLetters.length}</span>
+                              <span className="stat-label">Saved drafts</span>
+                              <span className="stat-description">Thoughts still taking shape</span>
+                          </div>
+                      </div>
+
+                      {pendingLetters.length > 0 && (
+                          <section className="timeline-group">
+                              <h2>Awaiting delivery</h2>
+                              <p>These letters are due but haven't been emailed yet.</p>
+
+                              {pendingLetters.map((letter) => (
+                                  <article className="saved-letter-card" key={letter.id}>
+                                      <div className="saved-letter-info">
+                                          <h3>Delivery pending</h3>
+                                          <p>Scheduled for {letter.deliveryDate}</p>
+                                      </div>
+                                      <div className="letter-card-actions">
+                                          <button
+                                              type="button"
+                                              className="save-button"
+                                              onClick={() => handlePreviewLetter(letter)}
+                                          >
+                                              View Letter
+                                          </button>
+                                      </div>
+                                  </article>
+                              ))}
+                          </section>
+                      )}
+
+                      <section className="timeline-group">
+                          <h2>Coming up</h2>
+                          <p>Letters waiting for the right moment.</p>
+
+                          {upcomingLetters.length === 0 ? (
+                              <p className="empty-letters">
+                                  No upcoming letters yet. Write something for your future self.
+                              </p>
+                          ) : (
+                              upcomingLetters.map((letter) => (
+                                  <article className="saved-letter-card" key={letter.id}>
+                                      <div className="saved-letter-info">
+                                          <h3>Sealed letter</h3>
+                                          <p>Opens on {letter.deliveryDate}</p>
+                                          <span>Waiting for its moment</span>
+                                      </div>
+                                      <button
+                                          type="button"
+                                          className="save-button"
+                                          onClick={() => handlePreviewLetter(letter)}
+                                      >
+                                          View Letter
+                                      </button>
+                                  </article>
+                              ))
+                          )}
+                      </section>
+
+                      <section className="timeline-group">
+                          <h2>Already delivered</h2>
+                          <p>Words from your past self, now waiting to be revisited.</p>
+
+                          {deliveredLetters.length === 0 ? (
+                              <p className="empty-letters">
+                                  Your delivered letters will appear here.
+                              </p>
+                          ) : (
+                              deliveredLetters.map((letter) => (
+                                  <article className="saved-letter-card" key={letter.id}>
+                                      <div className="saved-letter-info">
+                                          <h3>A letter from your past self</h3>
+                                          <p>
+                                              Delivered {new Date(letter.emailSentAt).toLocaleDateString()}
+                                          </p>
+                                          <span>
+                                Scheduled for {letter.deliveryDate}
+                            </span>
+                                      </div>
+                                      <button
+                                          type="button"
+                                          className="save-button"
+                                          onClick={() => handlePreviewLetter(letter)}
+                                      >
+                                          Open Letter
+                                      </button>
+                                  </article>
+                              ))
+                          )}
+                      </section>
+                  </section>
+              )}
 
               {currentPage === 'preview' && activeLetter && (
                   <section className="letter-preview">
