@@ -101,6 +101,8 @@ function App() {
     const [authLoading, setAuthLoading] = useState(true)
     const [isPasswordRecovery, setIsPasswordRecovery] = useState(false)
 
+    const [timelineFilter, setTimelineFilter] = useState('all')
+
     const todayString = [
         today.getFullYear(),
         String(today.getMonth() + 1).padStart(2, '0'),
@@ -889,7 +891,37 @@ function App() {
                           </div>
                       </div>
 
-                      {pendingLetters.length > 0 && (
+                      <div className="timeline-filters">
+                          <button
+                              className={timelineFilter === 'all' ? 'active' : ''}
+                              onClick={() => setTimelineFilter('all')}
+                          >
+                              All
+                          </button>
+
+                          <button
+                              className={timelineFilter === 'pending' ? 'active' : ''}
+                              onClick={() => setTimelineFilter('pending')}
+                          >
+                              Awaiting delivery
+                          </button>
+
+                          <button
+                              className={timelineFilter === 'upcoming' ? 'active' : ''}
+                              onClick={() => setTimelineFilter('upcoming')}
+                          >
+                              Coming up
+                          </button>
+
+                          <button
+                              className={timelineFilter === 'delivered' ? 'active' : ''}
+                              onClick={() => setTimelineFilter('delivered')}
+                          >
+                              Delivered
+                          </button>
+                      </div>
+                      <>
+                      {(timelineFilter === 'all' || timelineFilter === 'pending') && (
                           <section className="timeline-group">
                               <h2>Awaiting delivery</h2>
                               <p>These letters are due but haven't been emailed yet.</p>
@@ -913,66 +945,69 @@ function App() {
                               ))}
                           </section>
                       )}
+                      {(timelineFilter === 'all' || timelineFilter === 'upcoming') && (
+                          <section className="timeline-group">
+                              <h2>Coming up</h2>
+                              <p>Letters waiting for the right moment.</p>
 
-                      <section className="timeline-group">
-                          <h2>Coming up</h2>
-                          <p>Letters waiting for the right moment.</p>
+                              {upcomingLetters.length === 0 ? (
+                                  <p className="empty-letters">
+                                      No upcoming letters yet. Write something for your future self.
+                                  </p>
+                              ) : (
+                                  upcomingLetters.map((letter) => (
+                                      <article className="saved-letter-card" key={letter.id}>
+                                          <div className="saved-letter-info">
+                                              <h3>Sealed letter</h3>
+                                              <p>Opens on {letter.deliveryDate}</p>
+                                              <span>Waiting for its moment</span>
+                                          </div>
+                                          <button
+                                              type="button"
+                                              className="save-button"
+                                              onClick={() => handlePreviewLetter(letter)}
+                                          >
+                                              View Letter
+                                          </button>
+                                      </article>
+                                  ))
+                              )}
+                          </section>
+                      )}
+                      {(timelineFilter === 'all' || timelineFilter === 'delivered') && (
+                              <section className="timeline-group">
+                                  <h2>Already delivered</h2>
+                                  <p>Words from your past self, now waiting to be revisited.</p>
 
-                          {upcomingLetters.length === 0 ? (
-                              <p className="empty-letters">
-                                  No upcoming letters yet. Write something for your future self.
-                              </p>
-                          ) : (
-                              upcomingLetters.map((letter) => (
-                                  <article className="saved-letter-card" key={letter.id}>
-                                      <div className="saved-letter-info">
-                                          <h3>Sealed letter</h3>
-                                          <p>Opens on {letter.deliveryDate}</p>
-                                          <span>Waiting for its moment</span>
-                                      </div>
-                                      <button
-                                          type="button"
-                                          className="save-button"
-                                          onClick={() => handlePreviewLetter(letter)}
-                                      >
-                                          View Letter
-                                      </button>
-                                  </article>
-                              ))
-                          )}
-                      </section>
-
-                      <section className="timeline-group">
-                          <h2>Already delivered</h2>
-                          <p>Words from your past self, now waiting to be revisited.</p>
-
-                          {deliveredLetters.length === 0 ? (
-                              <p className="empty-letters">
-                                  Your delivered letters will appear here.
-                              </p>
-                          ) : (
-                              deliveredLetters.map((letter) => (
-                                  <article className="saved-letter-card" key={letter.id}>
-                                      <div className="saved-letter-info">
-                                          <h3>A letter from your past self</h3>
-                                          <p>
-                                              Delivered {new Date(letter.emailSentAt).toLocaleDateString()}
-                                          </p>
-                                          <span>
-                                Scheduled for {letter.deliveryDate}
-                            </span>
-                                      </div>
-                                      <button
-                                          type="button"
-                                          className="save-button"
-                                          onClick={() => handlePreviewLetter(letter)}
-                                      >
-                                          Open Letter
-                                      </button>
-                                  </article>
-                              ))
-                          )}
-                      </section>
+                                  {deliveredLetters.length === 0 ? (
+                                      <p className="empty-letters">
+                                          Your delivered letters will appear here.
+                                      </p>
+                                  ) : (
+                                      deliveredLetters.map((letter) => (
+                                          <article className="saved-letter-card" key={letter.id}>
+                                              <div className="saved-letter-info">
+                                                  <h3>A letter from your past self</h3>
+                                                  <p>
+                                                      Delivered {new Date(letter.emailSentAt).toLocaleDateString()}
+                                                  </p>
+                                                  <span>
+                                        Scheduled for {letter.deliveryDate}
+                                    </span>
+                                              </div>
+                                              <button
+                                                  type="button"
+                                                  className="save-button"
+                                                  onClick={() => handlePreviewLetter(letter)}
+                                              >
+                                                  Open Letter
+                                              </button>
+                                          </article>
+                                      ))
+                                  )}
+                          </section>
+                        )}
+                      </>
                   </section>
               )}
 

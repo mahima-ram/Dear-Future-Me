@@ -991,4 +991,32 @@
   }
 }
 
+.timeline-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 25px 0 30px;
+}
+
+.timeline-filters button {
+  padding: 9px 17px;
+  border: 1px solid #e2d9cd;
+  border-radius: 20px;
+  background: #fffdf9;
+  color: #5d554b;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: all 180ms ease;
+}
+
+.timeline-filters button:hover {
+  background: #f1e8d9;
+}
+
+.timeline-filters button.active {
+  background: #eee5d6;
+  border-color: #c9bca9;
+  font-weight: 600;
+}
 
